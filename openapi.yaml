@@ -48,6 +48,8 @@ tags:
     description: Detect scheduling conflicts where a room, lecturer, or study group is double-booked in overlapping time slots
   - name: LecturerTimeConstraintViolation
     description: Detect cases where a lecturer is scheduled during a time they marked as unavailable
+  - name: CourseLecturerViolation
+    description: Detect courses that are taught by lab engineers only
   - name: ImportExport
     description: Export and import the full database state as a binary dump
 
@@ -1600,6 +1602,100 @@ paths:
         "500":
           description: Internal server error
 
+  /course-lecturer-violations:
+    get:
+      tags: [CourseLecturerViolation]
+      operationId: listCourseLecturerViolations
+      summary: List all courses taught by lab engineers only
+      description: |
+        Returns all courses that have at least one lab engineer assigned but no
+        other lecturer. Courses without any assigned lecturer and ignored courses
+        are not included. Returns an empty array if no violations exist.
+      responses:
+        "200":
+          description: Successful retrieval
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CourseLecturerViolation"
+        "500":
+          description: Internal server error
+
+  /course-lecturer-violations/ignore:
+    post:
+      tags: [CourseLecturerViolation]
+      operationId: ignoreCourseLecturerViolation
+      summary: Mark the lecturer violation of a course as ignored
+      description: |
+        Records that the course should no longer be reported as taught by lab
+        engineers only. Returns 409 if the violation is already ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IgnoreCourseLecturerViolationRequest"
+      responses:
+        "201":
+          description: Violation marked as ignored
+        "400":
+          description: Invalid request body or missing required fields
+        "404":
+          description: Course does not exist
+        "409":
+          description: Violation is already ignored (unique constraint violation)
+        "415":
+          description: Unsupported media type
+        "500":
+          description: Internal server error
+    delete:
+      tags: [CourseLecturerViolation]
+      operationId: unignoreCourseLecturerViolation
+      summary: Remove the lecturer violation of a course from the ignored list
+      description: |
+        Removes a previously ignored violation, so that the course will appear again
+        in the list of active violations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IgnoreCourseLecturerViolationRequest"
+      responses:
+        "200":
+          description: Ignored violation removed successfully
+        "400":
+          description: Invalid request body or missing required fields
+        "404":
+          description: No matching ignored violation found
+        "415":
+          description: Unsupported media type
+        "500":
+          description: Internal server error
+
+  /course-lecturer-violations/ignored:
+    get:
+      tags: [CourseLecturerViolation]
+      operationId: listIgnoredCourseLecturerViolations
+      summary: List all ignored course lecturer violations
+      description: |
+        Returns all courses whose lecturer violation has been explicitly marked as
+        ignored. Ignores of courses that are no longer violating are removed first.
+        Returns an empty array if no violations are ignored.
+      responses:
+        "200":
+          description: Successful retrieval
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IgnoredCourseLecturerViolation"
+        "500":
+          description: Internal server error
+
   /lecturer-time-constraint-violations/ignore:
     post:
       tags: [LecturerTimeConstraintViolation]
@@ -2955,6 +3051,49 @@ components:
           type: string
           description: Duration of the violating time slot
           examples: ["01:30:00"]
+
+    CourseLecturerViolation:
+      type: object
+      description: A course that is taught by lab engineers only.
+      required: [course_id, number, name, lab_engineer_count]
+      properties:
+        course_id:
+          type: integer
+          description: ID of the affected course
+          examples: [2]
+        number:
+          type: string
+          description: Course number
+          examples: ["1234"]
+        name:
+          type: string
+          description: Course name
+          examples: ["Grundlagen der Informatik"]
+        lab_engineer_count:
+          type: integer
+          description: Number of lab engineers assigned to the course
+          minimum: 1
+          examples: [1]
+
+    IgnoreCourseLecturerViolationRequest:
+      type: object
+      description: Request body for ignoring or un-ignoring the lecturer violation of a course.
+      required: [course_id]
+      properties:
+        course_id:
+          type: integer
+          description: ID of the affected course
+          examples: [2]
+
+    IgnoredCourseLecturerViolation:
+      type: object
+      description: A course whose lecturer violation has been marked as ignored.
+      required: [course_id]
+      properties:
+        course_id:
+          type: integer
+          description: ID of the ignored course
+          examples: [2]
 
     IgnoreLecturerConstraintViolationRequest:
       type: object
