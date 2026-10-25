@@ -1837,7 +1837,8 @@ paths:
       description: |
         Creates a backup first (identical to `GET /export/dump`, it is stored
         on the server and listed via `GET /backups`), then truncates all tables
-        except authorized users and returns the backup bundle as a download.
+        except authorized users and the schema version history, and returns the
+        backup bundle as a download.
         If the backup creation fails, the database is NOT truncated and 500 is
         returned.
         While the operation is running, all other requests are answered with 503.
